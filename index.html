@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>알파입자 산란 실험</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap');
+
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+  body {
+    background:#f0f4f8;         /* ★ 밝은 회색-파랑 배경 */
+    color:#1e293b;              /* ★ 어두운 글자 */
+    font-family:'Noto Sans KR',sans-serif;
+    min-height:100vh; display:flex; flex-direction:column; align-items:center;
+  }
+
+  header {
+    width:100%; padding:14px 20px 10px;
+    background:#ffffff;         /* ★ 흰 헤더 */
+    border-bottom:2px solid #cbd5e1;
+    text-align:center;
+    box-shadow:0 2px 8px rgba(0,0,0,0.08);
+  }
+  header h1 {
+    font-family:'Space Mono',monospace;
+    font-size:clamp(12px,3.5vw,17px); letter-spacing:.05em;
+    color:#1e3a5f;              /* ★ 진한 남색 */
+  }
+  header p { font-size:11px; color:#64748b; margin-top:3px; }
+
+  /* 탭 없음 — 러더퍼드만 */
+
+  .main {
+    width:100%; max-width:560px;
+    padding:12px 14px; display:flex; flex-direction:column; gap:10px;
+  }
+
+  /* 원형 시뮬레이션 */
+  .sim-wrap {
+    position:relative; width:100%; aspect-ratio:1;
+    background:#ffffff;         /* ★ 흰 캔버스 배경 */
+    border:2px solid #cbd5e1;
+    border-radius:12px; overflow:hidden;
+    box-shadow:0 2px 12px rgba(0,0,0,0.10);
+  }
+  .sim-wrap canvas { position:absolute; top:0; left:0; width:100%; height:100%; }
+
+  #fireBtn {
+    position:absolute; width:44px; height:44px; border-radius:50%;
+    background:radial-gradient(circle,#fde68a 20%,#d97706 100%);
+    border:2px solid #f59e0b; cursor:pointer;
+    box-shadow:0 0 14px rgba(245,158,11,.55);
+    display:flex; align-items:center; justify-content:center;
+    font-size:18px; z-index:20; transition:transform .1s;
+    user-select:none;
+  }
+  #fireBtn:active { transform:scale(.86); }
+
+  .mode-label {
+    position:absolute; top:8px; left:10px;
+    font-family:'Space Mono',monospace; font-size:9px;
+    color:#94a3b8;              /* ★ 밝은 배경 위 회색 */
+    background:rgba(255,255,255,0.75);
+    padding:2px 6px; border-radius:4px;
+    pointer-events:none; z-index:15;
+  }
+
+  /* 통계 */
+  .stats-row { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .stat-card {
+    background:#ffffff;         /* ★ 흰 카드 */
+    border:1.5px solid #e2e8f0;
+    border-radius:8px; padding:10px 6px; text-align:center;
+    box-shadow:0 1px 4px rgba(0,0,0,0.06);
+  }
+  .stat-v {
+    font-family:'Space Mono',monospace;
+    font-size:clamp(14px,5vw,20px); font-weight:700; line-height:1;
+    color:#ea580c;              /* ★ 주황 숫자 */
+  }
+  .stat-l { font-size:10px; color:#64748b; margin-top:3px; }
+
+  /* 결과 박스 */
+  .result-section {
+    background:#ffffff;         /* ★ 흰 박스 */
+    border:1.5px solid #e2e8f0;
+    border-radius:10px; padding:10px 12px 12px;
+    box-shadow:0 1px 4px rgba(0,0,0,0.06);
+  }
+  .result-title {
+    font-size:11px; color:#64748b;
+    font-family:'Space Mono',monospace; margin-bottom:8px;
+  }
+  #resultC {
+    display:block; width:100%;
+    background:#f8fafc;         /* ★ 연한 배경 */
+    border:1px solid #e2e8f0;
+    border-radius:4px;
+  }
+
+  /* 초기화 버튼 */
+  .btn-clear {
+    width:100%; padding:10px;
+    border:1.5px solid #e2e8f0; background:#ffffff; color:#64748b;
+    font-family:'Noto Sans KR',sans-serif; font-size:12px;
+    border-radius:8px; cursor:pointer; transition:all .2s;
+  }
+  .btn-clear:hover { border-color:#ef4444; color:#ef4444; background:#fff5f5; }
+
+  /* 활동 질문 */
+  .q-box {
+    background:#eff6ff;         /* ★ 연한 파랑 */
+    border:1.5px solid #bfdbfe;
+    border-radius:10px; padding:13px;
+    font-size:clamp(10px,2.8vw,12px); line-height:1.9;
+    color:#1e40af;              /* ★ 진한 파랑 글자 */
+  }
+  .q-box .qt { font-weight:700; color:#1d4ed8; margin-bottom:4px; font-size:12px; }
+  .q-box ol  { padding-left:16px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚛ 알파입자 산란 실험 — 러더퍼드 모형</h1>
+  <p>발사 장치(☢)를 클릭/터치해서 알파입자를 발사하세요</p>
+</header>
+
+<div class="main">
+
+  <!-- 원형 시뮬레이션 -->
+  <div class="sim-wrap" id="simWrap">
+    <div class="mode-label" id="modeLabel">RUTHERFORD MODEL</div>
+    <canvas id="bgC"></canvas>
+    <canvas id="trailC"></canvas>
+    <canvas id="animC"></canvas>
+    <div id="fireBtn">☢</div>
+  </div>
+
+  <!-- 통계 (러더퍼드만) -->
+  <div class="stats-row" id="rs">
+    <div class="stat-card"><div class="stat-v" id="r-tot">0</div><div class="stat-l">총 발사</div></div>
+    <div class="stat-card"><div class="stat-v" id="r-pass">0</div><div class="stat-l">통과 (±10°)</div></div>
+    <div class="stat-card"><div class="stat-v" id="r-def">0</div><div class="stat-l">큰 휨 (10°↑)</div></div>
+  </div>
+
+  <!-- 직사각형 결과 기록 -->
+  <div class="result-section">
+    <div class="result-title">📋 형광막 결과 기록 — 0° 중앙, 좌우로 각도 펼침</div>
+    <canvas id="resultC"></canvas>
+  </div>
+
+  <!-- 초기화 -->
+  <button class="btn-clear" id="btnClear">🗑 결과 초기화</button>
+
+  <!-- 활동 질문 -->
+  <div class="q-box" id="qBox">
+    <div class="qt">✏️ 활동 질문 (러더퍼드 결과)</div>
+    <ol>
+      <li>점 분포가 어떻게 나타나나요? 어디에 가장 많이 찍혔나요?</li>
+      <li>대부분의 알파입자는 어디에 찍혔나요?</li>
+      <li>크게 튕겨 나오는 이유는 무엇일까요?</li>
+      <li>원자 내부는 어떻게 생겼을까요? 그림으로 그려보세요.</li>
+    </ol>
+  </div>
+
+</div><!-- /main -->
+
+<script>
+// ═══════════════════════════════════════════════
+//  캔버스 참조
+// ═══════════════════════════════════════════════
+const simWrap  = document.getElementById('simWrap');
+const bgC      = document.getElementById('bgC');
+const trailC   = document.getElementById('trailC');
+const animC    = document.getElementById('animC');
+const resultC  = document.getElementById('resultC');
+
+const bgCtx    = bgC.getContext('2d');
+const trailCtx = trailC.getContext('2d');
+const animCtx  = animC.getContext('2d');
+const rCtx     = resultC.getContext('2d');
+
+// ═══════════════════════════════════════════════
+//  상태 (톰슨 제거 — 러더퍼드만)
+// ═══════════════════════════════════════════════
+let W = 0;
+let particles     = [];
+let dots          = [];   // 형광막 점
+let trails        = [];   // 잔상 경로
+let angles        = [];   // 산란각(라디안)
+let stats         = { tot:0, pass:0, def:0 };
+let straightCount = 0;
+
+// ═══════════════════════════════════════════════
+//  기하 상수
+// ═══════════════════════════════════════════════
+const GAP_DEG    = 9;
+const LAUNCH_RAD = Math.PI; // 180° (왼쪽)
+
+function CX()   { return W/2; }
+function CY()   { return W/2; }
+function RING() { return W*0.41; }
+
+function launcherPos() { return { x: CX()-RING()-W*0.07, y: CY() }; }
+function entryPos()    { return { x: CX()-RING(),         y: CY() }; }
+
+// ═══════════════════════════════════════════════
+//  배경 그리기 — ★ 밝은 테마
+// ═══════════════════════════════════════════════
+function drawBg() {
+  const cx=CX(), cy=CY(), R=RING();
+  bgCtx.clearRect(0,0,W,W);
+
+  // ★ 흰 배경
+  bgCtx.fillStyle = '#ffffff';
+  bgCtx.fillRect(0,0,W,W);
+
+  // ── 형광막 원 (틈 있음) ──
+  const gapR     = GAP_DEG*Math.PI/180;
+  const arcStart = LAUNCH_RAD+gapR;
+  const arcEnd   = LAUNCH_RAD-gapR+Math.PI*2;
+
+  // 발광 후광
+  bgCtx.beginPath();
+  bgCtx.arc(cx,cy,R, arcStart, arcEnd);
+  bgCtx.strokeStyle = 'rgba(22,163,74,0.10)';
+  bgCtx.lineWidth = 20; bgCtx.stroke();
+
+  // 형광막 본선 ★ 밝은 배경이므로 진하게
+  bgCtx.beginPath();
+  bgCtx.arc(cx,cy,R, arcStart, arcEnd);
+  bgCtx.strokeStyle = 'rgba(22,163,74,0.70)';
+  bgCtx.lineWidth = 4; bgCtx.stroke();
+
+  // ── 눈금 ──
+  for(let a=0; a<360; a+=10){
+    const rad   = a*Math.PI/180;
+    const inner = a%30===0 ? R-11 : R-5;
+    bgCtx.beginPath();
+    bgCtx.moveTo(cx+Math.cos(rad)*inner, cy+Math.sin(rad)*inner);
+    bgCtx.lineTo(cx+Math.cos(rad)*R,     cy+Math.sin(rad)*R);
+    bgCtx.strokeStyle = a%30===0 ? 'rgba(22,163,74,0.45)' : 'rgba(22,163,74,0.20)';
+    bgCtx.lineWidth=1; bgCtx.stroke();
+  }
+
+  // ── 각도 라벨 ★ 진한 초록 텍스트 ──
+  const fs=Math.max(9,W*0.025);
+  bgCtx.font=`${fs}px Space Mono,monospace`;
+  bgCtx.fillStyle='rgba(15,118,55,0.85)';
+  bgCtx.textAlign='center'; bgCtx.textBaseline='middle';
+  [[0,'0°'],[90,'90°'],[180,'180°'],[270,'270°']].forEach(([d,l])=>{
+    const r=d*Math.PI/180;
+    bgCtx.fillText(l, cx+Math.cos(r)*(R-18), cy+Math.sin(r)*(R-18));
+  });
+
+  // ── 보조 격자선 (연한 회색) ──
+  bgCtx.setLineDash([3,6]);
+  bgCtx.strokeStyle='rgba(148,163,184,0.35)';
+  bgCtx.lineWidth=1;
+  bgCtx.beginPath(); bgCtx.moveTo(cx-R,cy); bgCtx.lineTo(cx+R,cy); bgCtx.stroke();
+  bgCtx.beginPath(); bgCtx.moveTo(cx,cy-R); bgCtx.lineTo(cx,cy+R); bgCtx.stroke();
+  bgCtx.setLineDash([]);
+
+  // ── 금박 (세로선) ──
+  const gw=Math.max(2,W*0.007), gh=W*0.22;
+  bgCtx.save();
+  bgCtx.shadowColor='#f59e0b'; bgCtx.shadowBlur=8;
+  bgCtx.fillStyle='rgba(251,191,36,0.95)';
+  bgCtx.fillRect(cx-gw/2, cy-gh/2, gw, gh);
+  bgCtx.restore();
+  // 금박 라벨 ★ 어두운 황금색
+  bgCtx.font=`${W*0.022}px Noto Sans KR,sans-serif`;
+  bgCtx.fillStyle='rgba(146,100,0,0.85)';
+  bgCtx.textAlign='left';
+  bgCtx.fillText('금박', cx+gw/2+5, cy);
+
+  // ── 원자핵 표시 ──
+  bgCtx.beginPath();
+  bgCtx.arc(cx,cy,W*0.018,0,Math.PI*2);
+  bgCtx.fillStyle='rgba(220,38,38,0.15)'; bgCtx.fill();
+  bgCtx.beginPath();
+  bgCtx.arc(cx,cy,W*0.012,0,Math.PI*2);
+  bgCtx.fillStyle='rgba(220,38,38,0.80)'; bgCtx.fill();
+  bgCtx.font=`${W*0.020}px Noto Sans KR,sans-serif`;
+  bgCtx.fillStyle='rgba(185,28,28,0.85)';
+  bgCtx.textAlign='center';
+  bgCtx.fillText('원자핵', cx, cy-W*0.038);
+
+  // ── 발사 가이드 점선 ──
+  const lp=launcherPos(), ep=entryPos();
+  bgCtx.setLineDash([4,5]);
+  bgCtx.beginPath();
+  bgCtx.moveTo(lp.x,lp.y); bgCtx.lineTo(ep.x,ep.y);
+  bgCtx.strokeStyle='rgba(146,100,0,0.25)'; bgCtx.lineWidth=1.2; bgCtx.stroke();
+  bgCtx.setLineDash([]);
+
+  // ── 발사 장치 라벨 ──
+  bgCtx.font=`${W*0.021}px Noto Sans KR,sans-serif`;
+  bgCtx.fillStyle='rgba(100,116,139,0.75)';
+  bgCtx.textAlign='center';
+  bgCtx.fillText('발사 장치', lp.x, lp.y-34);
+}
+
+// ═══════════════════════════════════════════════
+//  발사 버튼 위치
+// ═══════════════════════════════════════════════
+function posBtn() {
+  const btn  = document.getElementById('fireBtn');
+  const rect = simWrap.getBoundingClientRect();
+  const sc   = rect.width/W;
+  const lp   = launcherPos();
+  btn.style.left = (lp.x*sc-22)+'px';
+  btn.style.top  = (lp.y*sc-22)+'px';
+}
+
+// ═══════════════════════════════════════════════
+//  잔상 + 형광막 점 ★ 밝은 배경용 색상
+// ═══════════════════════════════════════════════
+function redrawTrails() {
+  trailCtx.clearRect(0,0,W,W);
+
+  // 잔상
+  trails.forEach(tr=>{
+    if(tr.path.length<2) return;
+    trailCtx.beginPath();
+    trailCtx.moveTo(tr.path[0].x, tr.path[0].y);
+    tr.path.forEach(p=>trailCtx.lineTo(p.x,p.y));
+    trailCtx.strokeStyle = tr.large
+      ? 'rgba(220,38,38,0.30)'      // ★ 붉은 잔상 (큰 휨)
+      : 'rgba(146,100,0,0.18)';     // ★ 황금 잔상 (직진)
+    trailCtx.lineWidth=1.3; trailCtx.stroke();
+  });
+
+  // 형광막 점
+  dots.forEach(d=>{
+    const px=d.x*W, py=d.y*W;
+    trailCtx.beginPath();
+    trailCtx.arc(px,py,3.5,0,Math.PI*2);
+    trailCtx.fillStyle = d.large
+      ? 'rgba(220,38,38,0.88)'      // ★ 빨간 점
+      : 'rgba(22,163,74,0.88)';     // ★ 초록 점
+    trailCtx.fill();
+    // 후광
+    trailCtx.beginPath();
+    trailCtx.arc(px,py,6,0,Math.PI*2);
+    trailCtx.fillStyle = d.large
+      ? 'rgba(220,38,38,0.14)'
+      : 'rgba(22,163,74,0.14)';
+    trailCtx.fill();
+  });
+}
+
+// ═══════════════════════════════════════════════
+//  직사각형 결과 박스 ★ 밝은 테마
+// ═══════════════════════════════════════════════
+function drawResultBox() {
+  const RW=resultC.width, RH=resultC.height;
+  rCtx.clearRect(0,0,RW,RH);
+
+  // ★ 밝은 배경
+  rCtx.fillStyle='#f8fafc';
+  rCtx.fillRect(0,0,RW,RH);
+
+  const PL=36, PR=36, PT=8, PB=22;
+  const bw=RW-PL-PR, bh=RH-PT-PB;
+
+  // 테두리
+  rCtx.strokeStyle='rgba(22,163,74,0.45)';
+  rCtx.lineWidth=1.5;
+  rCtx.strokeRect(PL,PT,bw,bh);
+
+  function degToX(deg){ return PL+(deg+180)/360*bw; }
+
+  // 눈금선 & 라벨
+  const fs=Math.max(8,RW*0.021);
+  rCtx.font=`${fs}px Space Mono,monospace`;
+  rCtx.textAlign='center'; rCtx.textBaseline='top';
+  [[-180,'180°'],[-90,'270°'],[0,'0°'],[90,'90°'],[180,'180°']].forEach(([d,l])=>{
+    const x=degToX(d);
+    rCtx.beginPath();
+    rCtx.moveTo(x,PT); rCtx.lineTo(x,PT+bh);
+    rCtx.strokeStyle = d===0 ? 'rgba(22,163,74,0.5)' : 'rgba(22,163,74,0.15)';
+    rCtx.lineWidth = d===0 ? 1.5 : 1;
+    rCtx.stroke();
+    rCtx.fillStyle='rgba(15,118,55,0.75)'; // ★ 진한 초록 라벨
+    rCtx.fillText(l, x, PT+bh+3);
+  });
+
+  // 점
+  angles.forEach(rad=>{
+    let deg=rad*180/Math.PI;
+    while(deg>180)  deg-=360;
+    while(deg<-180) deg+=360;
+    const x=degToX(deg);
+    const y=PT+bh/2+(Math.random()-0.5)*bh*0.6;
+    const isLarge=Math.abs(rad)>10*Math.PI/180;
+    rCtx.beginPath();
+    rCtx.arc(x,y,3,0,Math.PI*2);
+    rCtx.fillStyle = isLarge ? 'rgba(220,38,38,0.90)' : 'rgba(22,163,74,0.85)';
+    rCtx.fill();
+  });
+}
+
+// ═══════════════════════════════════════════════
+//  산란각 샘플링 (러더퍼드)
+// ═══════════════════════════════════════════════
+function sampleDelta() {
+  const threshold = 20+Math.floor(Math.random()*6);
+  const forced    = straightCount>=threshold;
+  const r         = Math.random();
+
+  if(!forced && r<0.95){
+    straightCount++;
+    return (Math.random()-0.5)*4*Math.PI/180;
+  }
+  straightCount=0;
+
+  const zone=Math.floor(Math.random()*4);
+  let deg;
+  if     (zone===0) deg=  5+Math.random()*85;
+  else if(zone===1) deg= 90+Math.random()*80;
+  else if(zone===2) deg=190+Math.random()*80;
+  else              deg=270+Math.random()*85;
+  return deg*Math.PI/180;
+}
+
+// ═══════════════════════════════════════════════
+//  발사
+// ═══════════════════════════════════════════════
+function fire() {
+  const cx=CX(), cy=CY(), R=RING();
+  const lp=launcherPos(), ep=entryPos();
+  const delta=sampleDelta();
+  const vx=Math.cos(delta), vy=Math.sin(delta);
+
+  const path=[];
+  path.push({x:lp.x,y:lp.y});
+  path.push({x:ep.x,y:ep.y});
+  path.push({x:cx,  y:cy  });
+
+  const STEPS=220;
+  let hit=false;
+  for(let i=1;i<=STEPS;i++){
+    const t=i*(R*2.6/STEPS);
+    const px=cx+vx*t, py=cy+vy*t;
+    path.push({x:px,y:py});
+    if(!hit){
+      const dx=px-cx, dy=py-cy;
+      if(Math.sqrt(dx*dx+dy*dy)>=R){
+        hit=true;
+        const fx=0.5+(px-cx)/W;
+        const fy=0.5+(py-cy)/W;
+        const isLarge=Math.abs(delta)>10*Math.PI/180;
+        dots.push({x:fx,y:fy,large:isLarge});
+        trails.push({path:path.slice(),large:isLarge});
+        let sd=delta;
+        while(sd>Math.PI)  sd-=2*Math.PI;
+        while(sd<-Math.PI) sd+=2*Math.PI;
+        angles.push(sd);
+        stats.tot++;
+        if(!isLarge) stats.pass++; else stats.def++;
+        updateStats();
+        drawResultBox();
+      }
+    }
+  }
+
+  const isLarge=Math.abs(delta)>10*Math.PI/180;
+  particles.push({path,goldIdx:2,t:0,speed:isLarge?1.5:3,large:isLarge,done:false});
+}
+
+// ═══════════════════════════════════════════════
+//  통계 업데이트
+// ═══════════════════════════════════════════════
+function updateStats(){
+  document.getElementById('r-tot').textContent  = stats.tot;
+  document.getElementById('r-pass').textContent = stats.pass;
+  document.getElementById('r-def').textContent  = stats.def;
+}
+
+// ═══════════════════════════════════════════════
+//  애니메이션 루프 ★ 밝은 배경용 색상
+// ═══════════════════════════════════════════════
+function animate(){
+  animCtx.clearRect(0,0,W,W);
+  redrawTrails();
+  particles.forEach(p=>{
+    if(p.done) return;
+    const spd=Math.floor(p.t)<p.goldIdx?5:p.speed;
+    p.t=Math.min(p.t+spd,p.path.length-1);
+    if(p.t>=p.path.length-1){ p.done=true; return; }
+    const idx=Math.floor(p.t);
+    const pos=p.path[idx];
+    // 궤적
+    animCtx.beginPath();
+    animCtx.moveTo(p.path[0].x,p.path[0].y);
+    for(let i=1;i<=idx;i++) animCtx.lineTo(p.path[i].x,p.path[i].y);
+    animCtx.strokeStyle = p.large
+      ? 'rgba(220,38,38,0.75)'   // ★ 빨간 궤적
+      : 'rgba(146,100,0,0.70)';  // ★ 황금 궤적
+    animCtx.lineWidth=1.8; animCtx.stroke();
+    // 헤드
+    animCtx.beginPath();
+    animCtx.arc(pos.x,pos.y,4.5,0,Math.PI*2);
+    animCtx.fillStyle=p.large?'#dc2626':'#b45309'; animCtx.fill();
+    // 후광
+    animCtx.beginPath();
+    animCtx.arc(pos.x,pos.y,8,0,Math.PI*2);
+    animCtx.fillStyle=p.large?'rgba(220,38,38,0.20)':'rgba(180,130,0,0.18)'; animCtx.fill();
+  });
+  particles=particles.filter(p=>!p.done);
+  requestAnimationFrame(animate);
+}
+
+// ═══════════════════════════════════════════════
+//  이벤트
+// ═══════════════════════════════════════════════
+document.getElementById('fireBtn').addEventListener('click',fire);
+document.getElementById('fireBtn').addEventListener('touchstart',e=>{ e.preventDefault(); fire(); },{passive:false});
+
+document.getElementById('btnClear').addEventListener('click',()=>{
+  dots=[]; trails=[]; angles=[];
+  stats={tot:0,pass:0,def:0};
+  particles=[]; straightCount=0;
+  updateStats(); redrawTrails(); drawResultBox();
+});
+
+// ═══════════════════════════════════════════════
+//  리사이즈 & 초기화
+// ═══════════════════════════════════════════════
+function resize(){
+  W=simWrap.clientWidth;
+  [bgC,trailC,animC].forEach(c=>{ c.width=W; c.height=W; });
+  resultC.width=simWrap.clientWidth;
+  resultC.height=80;
+  drawBg(); redrawTrails(); drawResultBox(); posBtn();
+}
+
+window.addEventListener('resize',resize);
+resize();
+animate();
+</script>
+</body>
+</html>
